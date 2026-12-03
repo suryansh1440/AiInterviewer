@@ -287,15 +287,15 @@ pipeline {
                             echo "Scheduling 5-minute Nagios maintenance downtime on ${MONITORING_HOST}..."
                             NOW=$(date +%s)
                             END=$((NOW + 300))
-                            ssh -o StrictHostKeyChecking=no ubuntu@${MONITORING_HOST} "
-                                if [ -p /var/lib/nagios4/rw/nagios.cmd ]; then
-                                    echo \"[\${NOW}] SCHEDULE_HOST_DOWNTIME;aiinterview-app-1;\${NOW};\${END};1;0;300;Jenkins;Automated CI/CD deployment\" | sudo tee -a /var/lib/nagios4/rw/nagios.cmd >/dev/null
-                                    echo \"[\${NOW}] SCHEDULE_HOST_SVC_DOWNTIME;aiinterview-app-1;\${NOW};\${END};1;0;300;Jenkins;Automated CI/CD deployment\" | sudo tee -a /var/lib/nagios4/rw/nagios.cmd >/dev/null
-                                    echo '✓ Nagios downtime scheduled'
-                                else
-                                    echo '⚠ Nagios command pipe not found; skipping'
-                                fi
-                            " || echo "⚠ Could not schedule Nagios downtime (non-blocking)"
+                            ssh -o StrictHostKeyChecking=no ubuntu@${MONITORING_HOST} bash -s <<EOF || echo "⚠ Could not schedule Nagios downtime (non-blocking)"
+if [ -p /var/lib/nagios4/rw/nagios.cmd ]; then
+    echo "[${NOW}] SCHEDULE_HOST_DOWNTIME;aiinterview-app-1;${NOW};${END};1;0;300;Jenkins;Automated CI/CD deployment" | sudo tee -a /var/lib/nagios4/rw/nagios.cmd >/dev/null
+    echo "[${NOW}] SCHEDULE_HOST_SVC_DOWNTIME;aiinterview-app-1;${NOW};${END};1;0;300;Jenkins;Automated CI/CD deployment" | sudo tee -a /var/lib/nagios4/rw/nagios.cmd >/dev/null
+    echo "✓ Nagios downtime scheduled"
+else
+    echo "⚠ Nagios command pipe not found; skipping"
+fi
+EOF
                         '''
                     }
                 }

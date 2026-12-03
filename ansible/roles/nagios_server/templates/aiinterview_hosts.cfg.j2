@@ -54,7 +54,7 @@ define service {
 define service {
     use                     generic-service
     host_name               aiinterview-app-{{ loop.index }}
-    service_description     Docker Containers (All 4 Services)
+    service_description     Docker Containers All 4 Services
     check_command           check_aiinterview_nrpe!check_docker
     check_interval          1
     retry_interval          1
@@ -67,7 +67,7 @@ define service {
 define service {
     use                     generic-service
     host_name               aiinterview-app-{{ loop.index }}
-    service_description     React Frontend (Port 3000)
+    service_description     React Frontend Port 3000
     check_command           check_aiinterview_http!3000!/
     check_interval          1
     retry_interval          1
@@ -78,7 +78,7 @@ define service {
 define service {
     use                     generic-service
     host_name               aiinterview-app-{{ loop.index }}
-    service_description     Node Backend Health (Port 5000)
+    service_description     Node Backend Health Port 5000
     check_command           check_aiinterview_http_string!5000!/health!healthy
     check_interval          1
     retry_interval          1
@@ -89,7 +89,7 @@ define service {
 define service {
     use                     generic-service
     host_name               aiinterview-app-{{ loop.index }}
-    service_description     Python Flask Health (Port 8000)
+    service_description     Python Flask Health Port 8000
     check_command           check_aiinterview_http_string!8000!/health!healthy
     check_interval          1
     retry_interval          1
