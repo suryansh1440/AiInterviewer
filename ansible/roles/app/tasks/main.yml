@@ -6,12 +6,28 @@
     group: ubuntu
     mode: '0755'
 
+- name: Check if /opt/app already has a git repository
+  stat:
+    path: /opt/app/.git
+  register: app_git_dir
+
+- name: Initialize git repository in /opt/app without deleting existing .env files
+  shell: |
+    cd /opt/app
+    git init
+    git remote add origin https://github.com/suryansh1440/AiInterviewer.git
+    git fetch origin compose
+    git checkout -f -B compose origin/compose
+  become_user: ubuntu
+  when: not app_git_dir.stat.exists
+
 - name: Pull latest code
   git:
     repo: https://github.com/suryansh1440/AiInterviewer.git
     dest: /opt/app
     version: compose
     force: yes
+  become_user: ubuntu
 
 - name: Stop old containers
   shell: |
