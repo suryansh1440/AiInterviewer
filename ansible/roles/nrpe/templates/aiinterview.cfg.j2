@@ -1,0 +1,5 @@
+# Managed by Ansible - AiInterview NRPE checks
+command[check_load]=/usr/lib/nagios/plugins/check_load -r -w {{ nrpe_load_warn }} -c {{ nrpe_load_crit }}
+command[check_disk]=/usr/lib/nagios/plugins/check_disk -w {{ nrpe_disk_warn }} -c {{ nrpe_disk_crit }} -p /
+command[check_mem]=/usr/local/lib/nagios/plugins/check_mem.sh {{ nrpe_mem_warn }} {{ nrpe_mem_crit }}
+command[check_docker]=/usr/local/lib/nagios/plugins/check_docker_containers.sh

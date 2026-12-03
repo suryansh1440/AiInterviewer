@@ -1,0 +1,9 @@
+---
+monitoring_host_ip: "{{ hostvars[groups['monitoring'][0]]['ansible_host'] | default(groups['monitoring'][0]) }}"
+nrpe_port: 5666
+nrpe_disk_warn: "20%"
+nrpe_disk_crit: "10%"
+nrpe_load_warn: "4.0,3.5,3.0"
+nrpe_load_crit: "6.0,5.0,4.0"
+nrpe_mem_warn: 80
+nrpe_mem_crit: 90

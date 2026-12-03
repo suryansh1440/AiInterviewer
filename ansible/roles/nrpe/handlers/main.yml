@@ -1,0 +1,6 @@
+---
+- name: Restart NRPE service
+  systemd:
+    name: nagios-nrpe-server
+    state: restarted
+    enabled: yes

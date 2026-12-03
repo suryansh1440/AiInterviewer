@@ -6,6 +6,7 @@ pipeline {
         ANSIBLE_INVENTORY = 'ansible/inventory.ini'
         ANSIBLE_DEPLOY_PLAYBOOK = 'ansible/deploy.yml'
         ANSIBLE_SETUP_PLAYBOOK = 'ansible/setup.yml'
+        ANSIBLE_MONITORING_PLAYBOOK = 'ansible/monitoring.yml'
         
         // Docker configuration
         DOCKER_BUILDKIT = '1'
@@ -13,6 +14,24 @@ pipeline {
         
         // Application paths
         APP_DIR = '/opt/app'
+    }
+
+    parameters {
+        booleanParam(
+            name: 'RUN_SERVER_SETUP',
+            defaultValue: false,
+            description: 'Run ansible/setup.yml to install base packages and Docker on a fresh App EC2'
+        )
+        booleanParam(
+            name: 'SETUP_MONITORING',
+            defaultValue: false,
+            description: 'Run ansible/monitoring.yml to install/update Nagios 4 Server and NRPE agent'
+        )
+        password(
+            name: 'NAGIOS_ADMIN_PASSWORD',
+            defaultValue: '',
+            description: 'Optional: Password for Nagios Web UI user (nagiosadmin) when SETUP_MONITORING is checked'
+        )
     }
     
     options {
@@ -39,6 +58,7 @@ pipeline {
                         test -f docker-compose.yml || exit 1
                         test -f ansible/deploy.yml || exit 1
                         test -f ansible/inventory.ini || exit 1
+                        test -f ansible/monitoring.yml || exit 1
                         echo "✓ All required files present"
                     '''
                 }
@@ -210,6 +230,78 @@ pipeline {
             }
         }
         
+        stage('Bootstrap Server (Optional)') {
+            when {
+                expression { return params.RUN_SERVER_SETUP }
+            }
+            steps {
+                script {
+                    echo 'Running initial server setup on App EC2...'
+                    sshagent(credentials: ['app-ec2-ssh-key']) {
+                        sh '''
+                            export ANSIBLE_HOST_KEY_CHECKING=False
+                            export ANSIBLE_SSH_COMMON_ARGS='-o StrictHostKeyChecking=no'
+                            ansible-playbook -i ${ANSIBLE_INVENTORY} ${ANSIBLE_SETUP_PLAYBOOK} --become -v
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Setup Monitoring (Nagios)') {
+            when {
+                expression { return params.SETUP_MONITORING }
+            }
+            steps {
+                script {
+                    echo 'Setting up Nagios 4 Server and NRPE monitoring agent...'
+                    sshagent(credentials: ['app-ec2-ssh-key']) {
+                        sh '''
+                            export ANSIBLE_HOST_KEY_CHECKING=False
+                            export ANSIBLE_SSH_COMMON_ARGS='-o StrictHostKeyChecking=no'
+                            if grep -q "<MONITORING_EC2_IP>" ${ANSIBLE_INVENTORY}; then
+                                echo "❌ Please replace <MONITORING_EC2_IP> in ${ANSIBLE_INVENTORY} before running SETUP_MONITORING"
+                                exit 1
+                            fi
+                            if [ -n "${NAGIOS_ADMIN_PASSWORD}" ]; then
+                                export NAGIOS_ADMIN_PASSWORD="${NAGIOS_ADMIN_PASSWORD}"
+                            fi
+                            ansible-playbook -i ${ANSIBLE_INVENTORY} ${ANSIBLE_MONITORING_PLAYBOOK} --become -v
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Schedule Nagios Downtime') {
+            steps {
+                script {
+                    sshagent(credentials: ['app-ec2-ssh-key']) {
+                        sh '''
+                            MONITORING_HOST=$(awk '/^\\[monitoring\\]/{flag=1;next}/^\\[/{flag=0}flag && $0 !~ /^#/ && NF{print $1; exit}' ${ANSIBLE_INVENTORY})
+                            if [ -z "$MONITORING_HOST" ] || [ "$MONITORING_HOST" = "<MONITORING_EC2_IP>" ]; then
+                                echo "⚠ Monitoring host not configured in ${ANSIBLE_INVENTORY}; skipping Nagios downtime"
+                                exit 0
+                            fi
+
+                            echo "Scheduling 5-minute Nagios maintenance downtime on ${MONITORING_HOST}..."
+                            NOW=$(date +%s)
+                            END=$((NOW + 300))
+                            ssh -o StrictHostKeyChecking=no ubuntu@${MONITORING_HOST} "
+                                if [ -p /var/lib/nagios4/rw/nagios.cmd ]; then
+                                    echo \"[\${NOW}] SCHEDULE_HOST_DOWNTIME;aiinterview-app-1;\${NOW};\${END};1;0;300;Jenkins;Automated CI/CD deployment\" | sudo tee -a /var/lib/nagios4/rw/nagios.cmd >/dev/null
+                                    echo \"[\${NOW}] SCHEDULE_HOST_SVC_DOWNTIME;aiinterview-app-1;\${NOW};\${END};1;0;300;Jenkins;Automated CI/CD deployment\" | sudo tee -a /var/lib/nagios4/rw/nagios.cmd >/dev/null
+                                    echo '✓ Nagios downtime scheduled'
+                                else
+                                    echo '⚠ Nagios command pipe not found; skipping'
+                                fi
+                            " || echo "⚠ Could not schedule Nagios downtime (non-blocking)"
+                        '''
+                    }
+                }
+            }
+        }
+
         stage('Deploy with Ansible') {
             steps {
                 script {
@@ -275,6 +367,15 @@ pipeline {
                                 --become \
                                 -m shell \
                                 -a "cd /opt/app && docker compose ps" \
+                                -u ubuntu
+
+                            # Verify backend health endpoints & NRPE container check if installed
+                            echo "Checking service health endpoints..."
+                            ansible app \
+                                -i ${ANSIBLE_INVENTORY} \
+                                --become \
+                                -m shell \
+                                -a "curl -sf http://localhost:5000/health && echo '' && curl -sf http://localhost:8000/health && echo '' && if [ -x /usr/local/lib/nagios/plugins/check_docker_containers.sh ]; then /usr/local/lib/nagios/plugins/check_docker_containers.sh; fi" \
                                 -u ubuntu
                             
                             echo "✓ Deployment verification completed"

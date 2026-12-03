@@ -1,0 +1,16 @@
+# Managed by Ansible - AiInterview Custom Check Commands
+
+define command {
+    command_name    check_aiinterview_nrpe
+    command_line    /usr/lib/nagios/plugins/check_nrpe -H $HOSTADDRESS$ -p {{ nagios_nrpe_port }} -t 30 -c $ARG1$
+}
+
+define command {
+    command_name    check_aiinterview_http
+    command_line    /usr/lib/nagios/plugins/check_http -H $HOSTADDRESS$ -p $ARG1$ -u $ARG2$ -t 10
+}
+
+define command {
+    command_name    check_aiinterview_http_string
+    command_line    /usr/lib/nagios/plugins/check_http -H $HOSTADDRESS$ -p $ARG1$ -u $ARG2$ -s "$ARG3$" -t 10
+}

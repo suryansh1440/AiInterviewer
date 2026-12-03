@@ -1,0 +1,73 @@
+---
+- name: Install NRPE server and monitoring plugins
+  apt:
+    name:
+      - nagios-nrpe-server
+      - monitoring-plugins
+    state: present
+    update_cache: yes
+
+- name: Ensure docker group exists
+  group:
+    name: docker
+    state: present
+
+- name: Add nagios user to docker group so it can inspect containers
+  user:
+    name: nagios
+    groups: docker
+    append: yes
+  notify: Restart NRPE service
+
+- name: Ensure custom Nagios plugin directory exists
+  file:
+    path: /usr/local/lib/nagios/plugins
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy custom Docker container check script
+  copy:
+    src: check_docker_containers.sh
+    dest: /usr/local/lib/nagios/plugins/check_docker_containers.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy custom memory check script
+  copy:
+    src: check_mem.sh
+    dest: /usr/local/lib/nagios/plugins/check_mem.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Configure allowed_hosts in nrpe.cfg
+  lineinfile:
+    path: /etc/nagios/nrpe.cfg
+    regexp: '^allowed_hosts='
+    line: "allowed_hosts=127.0.0.1,::1,{{ monitoring_host_ip }}"
+  notify: Restart NRPE service
+
+- name: Configure NRPE port in nrpe.cfg
+  lineinfile:
+    path: /etc/nagios/nrpe.cfg
+    regexp: '^server_port='
+    line: "server_port={{ nrpe_port }}"
+  notify: Restart NRPE service
+
+- name: Deploy AiInterview NRPE check commands
+  template:
+    src: aiinterview.cfg.j2
+    dest: /etc/nagios/nrpe.d/aiinterview.cfg
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart NRPE service
+
+- name: Ensure NRPE service is started and enabled
+  systemd:
+    name: nagios-nrpe-server
+    state: started
+    enabled: yes

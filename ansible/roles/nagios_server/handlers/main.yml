@@ -1,0 +1,12 @@
+---
+- name: Restart nagios4
+  systemd:
+    name: nagios4
+    state: restarted
+    enabled: yes
+
+- name: Restart apache2
+  systemd:
+    name: apache2
+    state: restarted
+    enabled: yes

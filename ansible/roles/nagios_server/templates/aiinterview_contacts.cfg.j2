@@ -1,0 +1,20 @@
+# Managed by Ansible - AiInterview Nagios Contacts
+
+define contact {
+    contact_name                    aiinterview_admin
+    use                             generic-contact
+    alias                           AiInterview DevOps Admin
+    email                           {{ nagios_alert_email }}
+    service_notification_period     24x7
+    host_notification_period        24x7
+    service_notification_options    w,u,c,r
+    host_notification_options       d,u,r
+    service_notification_commands   notify-service-by-email
+    host_notification_commands      notify-host-by-email
+}
+
+define contactgroup {
+    contactgroup_name               aiinterview_admins
+    alias                           AiInterview Administrators
+    members                         aiinterview_admin
+}

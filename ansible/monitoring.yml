@@ -1,0 +1,12 @@
+---
+- name: Configure NRPE monitoring agent on App EC2
+  hosts: app
+  become: true
+  roles:
+    - nrpe
+
+- name: Configure Nagios 4 server on Monitoring EC2
+  hosts: monitoring
+  become: true
+  roles:
+    - nagios_server
