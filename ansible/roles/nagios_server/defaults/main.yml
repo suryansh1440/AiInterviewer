@@ -1,0 +1,5 @@
+---
+nagios_admin_user: "nagiosadmin"
+nagios_admin_password: "{{ lookup('env', 'NAGIOS_ADMIN_PASSWORD') | default('ChangeMe123!', true) }}"
+nagios_alert_email: "suryansh1440@gmail.com"
+nagios_nrpe_port: 5666

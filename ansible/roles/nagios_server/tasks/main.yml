@@ -1,0 +1,125 @@
+---
+- name: Install Nagios 4, Apache, NRPE plugin, and mail utilities
+  apt:
+    name:
+      - nagios4
+      - nagios4-cgi
+      - nagios4-common
+      - monitoring-plugins
+      - nagios-nrpe-plugin
+      - apache2
+      - apache2-utils
+      - mailutils
+    state: present
+    update_cache: yes
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Enable required Apache modules for Nagios 4 UI
+  apache2_module:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - cgi
+    - rewrite
+    - auth_basic
+    - authn_file
+  notify: Restart apache2
+
+- name: Create Nagios web UI basic auth user
+  command: >
+    htpasswd -bc /etc/nagios4/htpasswd.users
+    {{ nagios_admin_user }} {{ nagios_admin_password }}
+  no_log: true
+  notify: Restart apache2
+
+- name: Set permissions on htpasswd.users
+  file:
+    path: /etc/nagios4/htpasswd.users
+    owner: root
+    group: www-data
+    mode: '0640'
+
+- name: Configure Apache Nagios 4 CGI authentication
+  template:
+    src: nagios4-cgi.conf.j2
+    dest: /etc/apache2/conf-available/nagios4-cgi.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart apache2
+
+- name: Enable nagios4-cgi Apache configuration
+  command: a2enconf nagios4-cgi
+  register: a2enconf_result
+  changed_when: "'Enabling conf' in a2enconf_result.stdout"
+  notify: Restart apache2
+
+- name: Enable authentication in Nagios CGI config
+  lineinfile:
+    path: /etc/nagios4/cgi.cfg
+    regexp: '^use_authentication='
+    line: 'use_authentication=1'
+  notify: Restart apache2
+
+- name: Authorize nagiosadmin in Nagios CGI config
+  lineinfile:
+    path: /etc/nagios4/cgi.cfg
+    regexp: "^{{ item }}="
+    line: "{{ item }}={{ nagios_admin_user }}"
+  loop:
+    - authorized_for_system_information
+    - authorized_for_configuration_information
+    - authorized_for_system_commands
+    - authorized_for_all_services
+    - authorized_for_all_hosts
+    - authorized_for_all_service_commands
+    - authorized_for_all_host_commands
+  notify: Restart apache2
+
+- name: Enable external commands in nagios.cfg (for CI/CD maintenance downtime)
+  lineinfile:
+    path: /etc/nagios4/nagios.cfg
+    regexp: '^check_external_commands='
+    line: 'check_external_commands=1'
+  notify: Restart nagios4
+
+- name: Deploy AiInterview Nagios contacts configuration
+  template:
+    src: aiinterview_contacts.cfg.j2
+    dest: /etc/nagios4/conf.d/aiinterview_contacts.cfg
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart nagios4
+
+- name: Deploy AiInterview Nagios commands configuration
+  template:
+    src: aiinterview_commands.cfg.j2
+    dest: /etc/nagios4/conf.d/aiinterview_commands.cfg
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart nagios4
+
+- name: Deploy AiInterview Nagios host and service definitions
+  template:
+    src: aiinterview_hosts.cfg.j2
+    dest: /etc/nagios4/conf.d/aiinterview_hosts.cfg
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart nagios4
+
+- name: Validate Nagios 4 configuration
+  command: nagios4 -v /etc/nagios4/nagios.cfg
+  changed_when: false
+
+- name: Ensure nagios4 and apache2 services are started and enabled
+  systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: yes
+  loop:
+    - nagios4
+    - apache2
