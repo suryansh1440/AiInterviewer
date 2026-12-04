@@ -1,6 +1,6 @@
 import User from "../modals/user.modal.js";
 import bcrypt from "bcryptjs";
-import { generateToken } from "../lib/utils.js";
+import { generateToken, getCookieOptions } from "../lib/utils.js";
 import cloudinary from "../lib/cloudinary.js";
 import { OAuth2Client } from 'google-auth-library';
 import axios from "axios";
@@ -112,12 +112,7 @@ export const login = async (req, res) => {
 
 export const logout = async (req, res) => {
   // Clear the auth token cookie
-  res.clearCookie("jwt", {
-    httpOnly: true,
-    sameSite: "none",
-    secure: true,
-    path: "/"
-  });
+  res.clearCookie("jwt", getCookieOptions());
   return res.status(200).json({ message: "Logged out successfully" });
 };
 
@@ -258,12 +253,7 @@ export const deleteAccount = async (req, res) => {
     }
     // For Google or other providers, skip password check
     await user.deleteOne();
-    res.clearCookie("jwt", {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: false,
-      path: "/"
-    });
+    res.clearCookie("jwt", getCookieOptions());
     return res.status(200).json({ message: "Account deleted successfully" });
   } catch (error) {
     console.log("Error in deleteAccount controller", error.message);
