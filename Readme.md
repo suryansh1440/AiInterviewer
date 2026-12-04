@@ -323,4 +323,4 @@ The project is configured with a fully automated CI/CD pipeline triggered on git
 * **LeetCode Scraping Integration**: Reads LeetCode profile APIs to dynamically increase or decrease algorithm question complexity.
 * **Razorpay Payments**: Supports flexible billing subscription tiers (Starter & Pro) to manage interview credits.
 * **Community Social Space**: Share mock interview transcripts, compare leaderboard ratings, and seek advice in the integrated discussion forums.
-1
+2
